@@ -1,5 +1,9 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="java.sql.*" %>
 <%@ page import="java.util.ArrayList" %>
+<%@ page import="java.util.HashSet" %>
+<%@ page import="java.util.Set" %>
+<%@ page import="com.codingplatform.DBConnection" %>
 <%@ page import="com.codingplatform.Problem" %>
 <%@ page import="com.codingplatform.ProblemRepository" %>
 <%
@@ -10,6 +14,20 @@
     }
     ProblemRepository repo = new ProblemRepository();
     ArrayList<Problem> problems = repo.getProblems();
+
+    // Fetch solved problem IDs for current user
+    Set<Integer> solvedIds = new HashSet<>();
+    try (Connection conn = DBConnection.getConnection();
+         PreparedStatement stmt = conn.prepareStatement("SELECT DISTINCT problem_id FROM submissions WHERE username = ? AND status = 'Accepted'")) {
+        stmt.setString(1, username);
+        try (ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                solvedIds.add(rs.getInt("problem_id"));
+            }
+        }
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -90,9 +108,20 @@
             border-bottom: 1px solid #e2e8f0;
         }
         td { padding: 14px 20px; border-bottom: 1px solid #f1f5f9; font-size: 0.95rem; }
-        tr:hover td { background: #f8fafc; }
+        .clickable-row { cursor: pointer; transition: background 0.15s ease-in-out; }
+        .clickable-row:hover td { background: #f1f5f9; }
         .problem-title { color: #0f172a; font-weight: 600; text-decoration: none; }
-        .problem-title:hover { color: #2563eb; }
+        .clickable-row:hover .problem-title { color: #2563eb; }
+        .badge-solved {
+            background: #dcfce7;
+            color: #15803d;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            margin-left: 8px;
+            border: 1px solid #86efac;
+        }
 
         /* Badges */
         .badge {
@@ -128,7 +157,7 @@
             <table id="problemsTable">
                 <thead>
                     <tr>
-                        <th style="width: 80px;">#</th>
+                        <th style="width: 80px;">Status</th>
                         <th>Title</th>
                         <th>Platform</th>
                         <th>Difficulty</th>
@@ -136,11 +165,22 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <% for (Problem p : problems) { %>
-                    <tr>
-                        <td style="color: #94a3b8;"><%= p.getId() %></td>
+                    <% for (Problem p : problems) { 
+                        boolean isSolved = solvedIds.contains(p.getId());
+                    %>
+                    <tr class="clickable-row" onclick="window.location.href='solve.jsp?id=<%= p.getId() %>'">
                         <td>
-                            <a href="#" class="problem-title"><%= p.getTitle() %></a>
+                            <% if (isSolved) { %>
+                                <span style="color: #16a34a; font-weight: 700; font-size: 1.1rem;" title="Solved">&#10004;</span>
+                            <% } else { %>
+                                <span style="color: #cbd5e1; font-size: 0.9rem;">#<%= p.getId() %></span>
+                            <% } %>
+                        </td>
+                        <td>
+                            <a href="solve.jsp?id=<%= p.getId() %>" class="problem-title"><%= p.getTitle() %></a>
+                            <% if (isSolved) { %>
+                                <span class="badge-solved">SOLVED</span>
+                            <% } %>
                         </td>
                         <td><span class="badge-source"><%= p.getSource() %></span></td>
                         <td>
